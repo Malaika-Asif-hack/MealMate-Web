@@ -69,12 +69,12 @@
         <main class="main-content">
             <div class="page-header">
                 <h1>➕ Add New Meal</h1>
-                <p>Upload food image for AI detection or enter manually</p>
+                <p>Choose a photo for a filename-based suggestion or enter a meal manually.</p>
             </div>
 
             <!-- AI Image Recognition Section -->
             <div class="ai-upload-card">
-                <h3>🤖 AI Food Recognition</h3>
+                <h3>Meal suggestion from filename</h3>
                 <div class="ai-upload-area" id="uploadArea">
                     <div class="icon">📸</div>
                     <p>Click to upload a food image</p>
@@ -84,9 +84,9 @@
                 <input type="file" id="foodImage" accept="image/jpeg,image/png,image/jpg" style="display: none;">
                 <div id="imagePreview" class="image-preview"></div>
                 <div id="aiResult" class="ai-result">
-                    <h4>🔍 AI Detection Result:</h4>
+                    <h4>Suggested meal</h4>
                     <div id="detectedItems"></div>
-                    <button class="btn-primary" id="useDetectedBtn" style="margin-top: 12px;">✓ Use Detected Meal</button>
+                    <button class="btn-primary" id="useDetectedBtn" style="margin-top: 12px;">Use suggested meal</button>
                 </div>
             </div>
 
@@ -134,6 +134,7 @@
     
     <script>
         let detectedMeal = null;
+        let appliedSuggestion = null;
 
         function getTodayDate() {
             const d = new Date();
@@ -178,38 +179,20 @@
             };
             reader.readAsDataURL(file);
 
-            // Show AI analyzing
-            const aiResult = document.getElementById('aiResult');
-            const detectedItems = document.getElementById('detectedItems');
-            aiResult.classList.add('show');
-            detectedItems.innerHTML = '<div style="text-align:center; padding:20px;"><span class="loader"></span> Analyzing food image...</div>';
-
-            // Simulate AI detection (based on filename)
-            setTimeout(() => {
-                const fileName = file.name.toLowerCase();
-                let match = null;
-                for (let food of foodDB) {
-                    for (let kw of food.keywords) {
-                        if (fileName.includes(kw)) {
-                            match = food;
-                            break;
-                        }
-                    }
-                    if (match) break;
-                }
-                
-                if (!match) {
-                    match = { name: "🍽️ Home Cooked Meal", calories: 400 };
-                }
-                
-                detectedMeal = match;
-                detectedItems.innerHTML = `<div class="detected-food"><div><div class="food-name">${match.name}</div></div><div class="food-calories">${match.calories} cal</div></div>`;
-            }, 2000);
+            const fileName = file.name.toLowerCase();
+            detectedMeal = foodDB.find(food => food.keywords.some(keyword => fileName.includes(keyword)));
+            const result = document.getElementById('detectedItems');
+            document.getElementById('aiResult').classList.add('show');
+            document.getElementById('useDetectedBtn').hidden = !detectedMeal;
+            result.textContent = detectedMeal
+                ? detectedMeal.name + ' · ' + detectedMeal.calories + ' cal (estimate)'
+                : 'No matching food name. Enter the meal and calorie estimate below.';
         };
 
         // Use detected meal
         document.getElementById('useDetectedBtn').onclick = () => {
             if (detectedMeal) {
+                appliedSuggestion = detectedMeal;
                 document.getElementById('foodName').value = detectedMeal.name;
                 document.getElementById('calories').value = detectedMeal.calories;
                 alert('✓ Meal details added to form! You can now click Save Meal.');
@@ -238,7 +221,8 @@
                     foodName: foodName,
                     calories: calories,
                     notes: notes,
-                    source: detectedMeal ? 'ai-detected' : 'manual',
+                    source: appliedSuggestion && foodName === appliedSuggestion.name && calories === appliedSuggestion.calories
+                        ? 'filename-suggestion' : 'manual',
                     createdAt: new Date()
                 });
                 
